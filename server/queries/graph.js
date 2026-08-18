@@ -8,7 +8,8 @@ import { runQuery, recordsToPlain } from '../db.js'
  */
 export function getNeighborhood(nodeId, limit = 80) {
   return runQuery(
-    `MATCH (start { id: $nodeId })
+    `MATCH (start)
+     WHERE start.id = $nodeId OR elementId(start) = $nodeId
      WITH start, labels(start)[0] AS startLabel
      OPTIONAL MATCH (start)-[r]->(n)
      WHERE n:CarModel OR n:Part OR n:Supplier OR n:Manufacturer OR n:Owner

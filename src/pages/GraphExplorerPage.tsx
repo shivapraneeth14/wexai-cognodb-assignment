@@ -80,14 +80,19 @@ export default function GraphExplorerPage() {
   }, [seed.phase])
 
   // Merge each fetched neighborhood into the graph state (dedupe by id).
+  // Nodes are keyed by their stable appId (part-…, model-…, sup-…) — never by
+  // the Neo4j elementId, which changes between calls and can't be queried.
   useEffect(() => {
     const nb = neighborhood.data?.node
     if (!nb) return
+    const key = (n: { id: string; appId?: string }) => n.appId ?? n.id
     setNodes((prev) => {
       const next = new Map(prev)
-      next.set(nb.id, { id: nb.id, appId: nb.id, label: nb.label, name: nb.name })
+      next.set(key(nb), { id: key(nb), appId: key(nb), label: nb.label, name: nb.name })
       for (const l of [...nb.outgoing, ...nb.incoming]) {
-        if (!next.has(l.id)) next.set(l.id, { id: l.id, appId: l.appId, label: l.label, name: l.name })
+        if (!next.has(key(l))) {
+          next.set(key(l), { id: key(l), appId: l.appId ?? l.id, label: l.label, name: l.name })
+        }
       }
       return next
     })
@@ -95,17 +100,17 @@ export default function GraphExplorerPage() {
       const seen = new Set(prev.map((l) => `${l.source}|${l.target}|${l.relType}`))
       const added: GraphLink[] = []
       for (const l of nb.outgoing) {
-        const key = `${nb.id}|${l.id}|${l.relType}`
-        if (!seen.has(key)) {
-          seen.add(key)
-          added.push({ source: nb.id, target: l.id, relType: l.relType })
+        const k = `${key(nb)}|${key(l)}|${l.relType}`
+        if (!seen.has(k)) {
+          seen.add(k)
+          added.push({ source: key(nb), target: key(l), relType: l.relType })
         }
       }
       for (const l of nb.incoming) {
-        const key = `${l.id}|${nb.id}|${l.relType}`
-        if (!seen.has(key)) {
-          seen.add(key)
-          added.push({ source: l.id, target: nb.id, relType: l.relType })
+        const k = `${key(l)}|${key(nb)}|${l.relType}`
+        if (!seen.has(k)) {
+          seen.add(k)
+          added.push({ source: key(l), target: key(nb), relType: l.relType })
         }
       }
       return [...prev, ...added]
@@ -124,8 +129,8 @@ export default function GraphExplorerPage() {
     }
   }, [nodes])
 
-  const handleNodeClick = useCallback((node: { id: string }) => {
-    setFocusedId(node.id)
+  const handleNodeClick = useCallback((node: { id: string; appId?: string }) => {
+    setFocusedId(node.appId ?? node.id)
   }, [])
 
   const reset = useCallback(() => {
