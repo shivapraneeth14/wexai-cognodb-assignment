@@ -39,8 +39,13 @@ function useContainerWidth<T extends HTMLElement>() {
     if (!el) return
     const update = () => setWidth(el.clientWidth)
     update()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
+    ro?.observe(el)
     window.addEventListener('resize', update)
-    return () => window.removeEventListener('resize', update)
+    return () => {
+      ro?.disconnect()
+      window.removeEventListener('resize', update)
+    }
   }, [])
   return { ref, width }
 }
@@ -105,6 +110,11 @@ export default function GraphExplorerPage() {
       }
       return [...prev, ...added]
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [neighborhood.data])
+
+  // Node-cap notice — separate effect so it always sees the merged size.
+  useEffect(() => {
     if (nodes.size >= MAX_NODES) {
       setNotices((prev) =>
         prev.includes('You reached the 150-node cap for this session. Click "Reset" to start over.')
@@ -112,8 +122,7 @@ export default function GraphExplorerPage() {
           : [...prev, 'You reached the 150-node cap for this session. Click "Reset" to start over.'],
       )
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [neighborhood.data])
+  }, [nodes])
 
   const handleNodeClick = useCallback((node: { id: string }) => {
     setFocusedId(node.id)
@@ -166,39 +175,38 @@ export default function GraphExplorerPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
         <div className="relative h-[560px] overflow-hidden rounded-2xl border border-steel-200 bg-white shadow-sm dark:border-night-800 dark:bg-night-800">
-          {seed.phase === 'loading' || (focusedId && neighborhood.phase === 'loading' && nodes.size === 0) ? (
-            <div className="p-6">
-              <Skeleton className="h-full w-full" />
-            </div>
-          ) : neighborhood.phase === 'error' ? (
-            <div className="p-6">
-              <ErrorBanner message={neighborhood.message} onRetry={neighborhood.retry} />
-            </div>
-          ) : nodes.size === 0 ? (
-            <div className="flex h-full items-center justify-center p-6 text-center text-sm text-steel-400 dark:text-steel-300">
-              No graph loaded yet — pick a node to start walking.
-            </div>
-          ) : (
-            <div ref={ref} className="h-full w-full">
-              {width > 0 ? (
-                <ForceGraph2D
-                  width={width}
-                  height={560}
-                  graphData={graphData}
-                  nodeColor={(n: { label: string }) => NODE_COLORS[n.label] ?? '#8790a1'}
-                  nodeLabel={(n: { label: string; name: string }) => `${n.label}: ${n.name}`}
-                  nodeVal={(n: { label: string }) => (n.label === 'CarModel' ? 4 : n.label === 'Part' ? 2 : 1)}
-                  linkLabel={(l: { relType: string }) => l.relType}
-                  linkDirectionalArrowLength={4}
-                  linkDirectionalArrowRelPos={1}
-                  linkColor={() => '#b1b8c4'}
-                  backgroundColor="transparent"
-                  onNodeClick={handleNodeClick as never}
-                  cooldownTicks={80}
-                />
-              ) : null}
-            </div>
-          )}
+          {/* The measured container must always be mounted, or the force graph never gets a width. */}
+          <div ref={ref} className="h-full w-full">
+            {seed.phase === 'loading' || (focusedId && neighborhood.phase === 'loading' && nodes.size === 0) ? (
+              <div className="p-6">
+                <Skeleton className="h-full w-full" />
+              </div>
+            ) : neighborhood.phase === 'error' ? (
+              <div className="p-6">
+                <ErrorBanner message={neighborhood.message} onRetry={neighborhood.retry} />
+              </div>
+            ) : nodes.size === 0 ? (
+              <div className="flex h-full items-center justify-center p-6 text-center text-sm text-steel-400 dark:text-steel-300">
+                No graph loaded yet — pick a node to start walking.
+              </div>
+            ) : width > 0 ? (
+              <ForceGraph2D
+                width={width}
+                height={560}
+                graphData={graphData}
+                nodeColor={(n: { label: string }) => NODE_COLORS[n.label] ?? '#8790a1'}
+                nodeLabel={(n: { label: string; name: string }) => `${n.label}: ${n.name}`}
+                nodeVal={(n: { label: string }) => (n.label === 'CarModel' ? 4 : n.label === 'Part' ? 2 : 1)}
+                linkLabel={(l: { relType: string }) => l.relType}
+                linkDirectionalArrowLength={4}
+                linkDirectionalArrowRelPos={1}
+                linkColor={() => '#b1b8c4'}
+                backgroundColor="transparent"
+                onNodeClick={handleNodeClick as never}
+                cooldownTicks={80}
+              />
+            ) : null}
+          </div>
         </div>
 
         {/* Focus panel */}
