@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Layout from './components/Layout'
+import ErrorBoundary from './components/ErrorBoundary'
 import HomePage from './pages/HomePage'
 import RecallExplorerPage from './pages/RecallExplorerPage'
 import ModelDetailPage from './pages/ModelDetailPage'
@@ -15,8 +16,9 @@ const GraphExplorerPage = lazy(() => import('./pages/GraphExplorerPage'))
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/recalls" element={<RecallExplorerPage />} />
@@ -46,7 +48,8 @@ export default function App() {
             element={<PlaceholderPage title="Page not found" description="That route doesn't exist." />}
           />
         </Route>
-      </Routes>
-    </BrowserRouter>
+</Routes>
+      </BrowserRouter>
+    </ErrorBoundary>
   )
 }

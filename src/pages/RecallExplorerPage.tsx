@@ -22,6 +22,7 @@ export default function RecallExplorerPage() {
     () =>
       getJSON<RecallDetailResponse>(`/api/recalls/${encodeURIComponent(selected ?? '')}`),
     [selected],
+    selected === null,
   )
 
   const select = (id: string) => setSearchParams({ supplier: id })
